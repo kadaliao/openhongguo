@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1479,6 +1480,57 @@ func TestResolvePlaybackFallsBackToVideoTab(t *testing.T) {
 	}
 	if !containsPath(paths, protocol.PathPlaybackV5) || !containsPath(paths, protocol.PathVideoTab) {
 		t.Fatalf("paths = %v", paths)
+	}
+}
+
+// video_tab 按 iphone、web 的顺序请求，直到有系统播放器能解码的码流；都没有时
+// 返回第一个应答。
+func TestResolvePlaybackVideoTabAvoidsBytevc2(t *testing.T) {
+	const model = `{"code":0,"data":{"video_model_data":{"7100000000000301":{"video_model":"{\"video_list\":[{\"main_url\":\"https://cdn.test/%s.mp4\",\"video_meta\":{\"definition\":\"720p\",\"codec_type\":\"%s\"}}]}"}}}}`
+	for _, tt := range []struct {
+		name  string
+		codec map[string]string // by platform; "" for an empty answer, "none" for one without a model
+		asked []string
+		url   string
+	}{
+		{"iphone decodes", map[string]string{"iphone": "bytevc1", "web": "bytevc1"}, []string{"iphone"}, "iphone"},
+		{"web decodes", map[string]string{"iphone": "bytevc2", "web": "bytevc1"}, []string{"iphone", "web"}, "web"},
+		{"iphone empty", map[string]string{"web": "bytevc1"}, []string{"iphone", "web"}, "web"},
+		{"web empty", map[string]string{"iphone": "bytevc2"}, []string{"iphone", "web"}, "iphone"},
+		{"iphone unparsable", map[string]string{"iphone": "none", "web": "bytevc2"}, []string{"iphone", "web"}, "web"},
+		{"none decodes", map[string]string{"iphone": "bytevc2", "web": "bytevc2"}, []string{"iphone", "web"}, "iphone"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked []string
+			client, _ := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case protocol.PathRegister:
+					_, _ = w.Write(fixture(t, "register-response.json"))
+				case protocol.PathVideoTab:
+					platform := r.URL.Query().Get("device_platform")
+					asked = append(asked, platform)
+					if codec := tt.codec[platform]; codec == "none" {
+						_, _ = io.WriteString(w, `{"code":0,"data":{}}`)
+					} else if codec != "" {
+						_, _ = fmt.Fprintf(w, model, platform, codec)
+					}
+				case protocol.PathPlaybackV5:
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			playback, err := client.ResolvePlayback(context.Background(), "7100000000000301", sdk.PlaybackOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(asked, tt.asked) {
+				t.Errorf("asked as %v, want %v", asked, tt.asked)
+			}
+			if got := playback.Streams[0].URL; got != "https://cdn.test/"+tt.url+".mp4" {
+				t.Errorf("URL = %q, want the one for %s", got, tt.url)
+			}
+		})
 	}
 }
 

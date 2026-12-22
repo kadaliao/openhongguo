@@ -69,10 +69,19 @@ func PlaybackV5Pairs(id SearchIdentity) [][2]string {
 	}
 }
 
+// VideoTabPlatforms 是 video_tab 依次尝试的 device_platform。
+//
+// android 会让一部分分集的所有清晰度都变成 bytevc2，device_level 改成什么都一样
+// （2026-12-22 实测）；只有 App 自带的解码器认得它，系统播放器、ffmpeg 和 mpv 播出来
+// 有声音没画面。iphone 多数分集给 bytevc1，最高 1080p；剩下的 web 给 bytevc1，最高 720p。
+var VideoTabPlatforms = []string{"iphone", "web"}
+
 // VideoTabPairs is the bodyless video_tab query used when the V5 player
 // endpoint answers an empty model. The fixed phone template matches the
-// upstream 7.4.3.32 client; only the anonymous identity and episode vary.
-func VideoTabPairs(episodeID string, id SearchIdentity) [][2]string {
+// upstream 7.4.3.32 client; only the anonymous identity, episode and platform
+// vary. The platform decides the codec the service answers with: see
+// VideoTabPlatforms.
+func VideoTabPairs(episodeID string, id SearchIdentity, platform string) [][2]string {
 	d := id.Device.OrDefault()
 	return [][2]string{
 		{"aid", AID},
@@ -80,7 +89,7 @@ func VideoTabPairs(episodeID string, id SearchIdentity) [][2]string {
 		{"version_code", strconv.Itoa(PlaybackVersionCode)},
 		{"version_name", PlaybackVersionName},
 		{"channel", d.Channel},
-		{"device_platform", "android"},
+		{"device_platform", platform},
 		{"device_type", d.Model},
 		{"os_version", d.OSVersion},
 		{"update_version_code", strconv.Itoa(PlaybackVersionCode)},

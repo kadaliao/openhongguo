@@ -67,7 +67,8 @@ go test -tags live -run TestLiveContract -v ./internal/contract
 `ResolvePlayback` 优先使用 V5 手机端接口 `/novel/player/multi_video_model/player/v1`。
 请求体先 gzip，再对实际发送的字节生成 V5 Medusa、Helios 和 `X-SS-STUB`；播放请求不携带游客 Cookie。
 客户端复用签名进程上下文和匿名设备档案。V5 空响应先使用原设备重新签名重试一次，
-再改用无请求体的 `video_tab` 接口，最后尝试旧播放接口；达到设备恢复条件后，沿用
+再改用无请求体的 `video_tab` 接口（依次以 `iphone`、`web` 平台请求，直到拿到系统播放器能解码的
+码流：`android` 平台的部分分集只有 bytevc2），最后尝试旧播放接口；达到设备恢复条件后，沿用
 `Options.DeviceResets` 的次数限制。`video_tab` 只带 V5 的 Medusa、Helios 和
 `X-Khronos` 头，不带 `X-SS-STUB`、`Content-Type` 或游客 Cookie。
 限流、认证、业务错误和解析错误直接沿用现有错误语义。

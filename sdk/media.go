@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/beilunyang/openhongguo/internal/drm"
@@ -113,8 +114,53 @@ func playbackRouteUnavailable(err error) bool {
 // resolveVideoTab asks the bodyless video_tab route for the episode model.
 // It is a fallback for devices or episodes whose V5 player POST returns an
 // empty body; the response has the same TTVideoEngine model shape.
+//
+// It asks as each of protocol.VideoTabPlatforms until one answers with a
+// stream ordinary players decode. When none does, it returns the first model
+// it can parse, so the caller still learns what there is.
 func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeID string) ([]byte, error) {
-	query, signed, err := c.playbackSigner.Sign(protocol.VideoTabPairs(episodeID, c.identity(p)), c.clock().UnixMilli(), nil, nil)
+	var first []byte
+	var parsed bool // whether first parses
+	var firstErr error
+	for _, platform := range protocol.VideoTabPlatforms {
+		raw, err := c.videoTab(ctx, p, episodeID, platform)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			if ctx.Err() != nil || !errors.Is(err, ErrAnonymousLimited) && !playbackRouteUnavailable(err) {
+				break
+			}
+			continue
+		}
+		pb, err := protocol.ParsePlayback(raw, episodeID)
+		if err == nil && decodable(pb) {
+			return raw, nil
+		}
+		if first == nil || !parsed && err == nil {
+			first, parsed = raw, err == nil
+		}
+	}
+	if first != nil {
+		return first, nil
+	}
+	return nil, firstErr
+}
+
+// decodable reports whether a stream of pb is in a codec other than
+// bytevc2, which only the App's own decoder reads.
+func decodable(pb *model.Playback) bool {
+	for _, s := range pb.Streams {
+		if !strings.EqualFold(s.Codec, "bytevc2") {
+			return true
+		}
+	}
+	return false
+}
+
+// videoTab sends one video_tab request, as the given device_platform.
+func (c *Client) videoTab(ctx context.Context, p *DeviceProfile, episodeID, platform string) ([]byte, error) {
+	query, signed, err := c.playbackSigner.Sign(protocol.VideoTabPairs(episodeID, c.identity(p), platform), c.clock().UnixMilli(), nil, nil)
 	if err != nil {
 		return nil, err
 	}

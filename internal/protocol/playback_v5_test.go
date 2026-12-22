@@ -19,14 +19,15 @@ func TestVideoTabPairsUseIdentityDevice(t *testing.T) {
 	}
 
 	got := make(map[string]string)
-	for _, pair := range VideoTabPairs("episode-id", id) {
+	for _, pair := range VideoTabPairs("episode-id", id, "web") {
 		got[pair[0]] = pair[1]
 	}
 
 	for key, want := range map[string]string{
-		"channel":     "xiaomi_8662_64",
-		"device_type": "23127PN0CC",
-		"os_version":  "14",
+		"channel":         "xiaomi_8662_64",
+		"device_type":     "23127PN0CC",
+		"os_version":      "14",
+		"device_platform": "web",
 	} {
 		if got[key] != want {
 			t.Errorf("VideoTabPairs[%q] = %q, want %q", key, got[key], want)
