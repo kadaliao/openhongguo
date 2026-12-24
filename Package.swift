@@ -18,6 +18,9 @@
 // v0.4.1-kx.5 的 video_tab 改用 iphone、web 平台请求，避开系统播放器解不了的
 // bytevc2，编法和 kx.3 相同。
 //
+// v0.4.2-kx.1 合并上游 v0.4.2（签名里的设备风险标志改为零，已包含 #25），保留 #16
+// 和 kx.5 的 video_tab 改动、tvOS 两个部分，编法和 kx.3 相同。
+//
 // Go 编译出的 OpenhongguoCore.xcframework 从 GitHub Release 下载。本地开发和
 // 测试用 bindings/mobile/ios/Package.swift，它引用 build.sh 生成的 xcframework。
 import PackageDescription
@@ -31,8 +34,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "OpenhongguoCore",
-            url: "https://github.com/kadaliao/openhongguo/releases/download/v0.4.1-kx.5/OpenhongguoCore.xcframework.zip",
-            checksum: "3578a0c351c9c051e112d540f8063070579799dec92f9ed42c4e9089136f9573"
+            url: "https://github.com/kadaliao/openhongguo/releases/download/v0.4.2-kx.1/OpenhongguoCore.xcframework.zip",
+            checksum: "8e46370eee33d3863677c8c510f4fedea4ed55696a68f85a7c535717576a85b1"
         ),
         .target(
             name: "Openhongguo",
