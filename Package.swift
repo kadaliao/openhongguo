@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 // openhongguo 的 Swift 包，供 App 通过 Swift Package Manager 引用：
 //
-//     .package(url: "https://github.com/beilunyang/openhongguo.git", from: "0.4.1")
+//     .package(url: "https://github.com/beilunyang/openhongguo.git", from: "0.4.2")
 //
 // 这是 kadaliao/openhongguo 的临时发布 v0.4.1-kx.1：Go 代码和上游 v0.4.1 相同，
 // xcframework 多了 tvOS 和 tvOS 模拟器两个部分，供开心果的 Apple TV 版用，由
