@@ -1498,7 +1498,10 @@ func ParseSeasons(raw []byte) ([]model.Season, error) {
 
 // ParseHotSearch reads the search page's plan response. The rows sit in a
 // Lynx cell whose lynx_data is a JSON string of cells: a row cell (猜你想搜)
-// with video_data, and a cell whose cell_data holds the hot lists.
+// with video_data, and a cell whose cell_data holds the hot lists. Banners are
+// Lynx cells too, whose lynx_data is one object (the annual report, captured
+// 2026-12-30): what does not read as a list is skipped, and is an error only
+// when the page has no list at all.
 func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 	var env struct {
 		Code  flexString `json:"code"`
@@ -1552,6 +1555,7 @@ func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 		return out
 	}
 	out := &model.HotSearch{}
+	var skipped error
 	for _, c := range env.Cells {
 		data := bytes.TrimSpace(c.LynxData)
 		if len(data) == 0 || string(data) == "null" {
@@ -1567,7 +1571,8 @@ func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 		}
 		var cells []hotCell
 		if err := json.Unmarshal(data, &cells); err != nil {
-			return nil, fmt.Errorf("lynx_data: %w", err)
+			skipped = fmt.Errorf("lynx_data: %w", err)
+			continue
 		}
 		for _, cell := range cells {
 			if len(cell.Rows) > 0 {
@@ -1576,7 +1581,8 @@ func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 			for _, rawBoard := range cell.Boards {
 				var b hotCell
 				if err := json.Unmarshal(rawBoard, &b); err != nil {
-					return nil, err
+					skipped = fmt.Errorf("lynx_data: %w", err)
+					continue
 				}
 				board := model.HotBoard{Name: b.Name, Items: items(b.Rows)}
 				for _, t := range b.Topics {
@@ -1591,6 +1597,9 @@ func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 				}
 			}
 		}
+	}
+	if skipped != nil && len(out.Guesses) == 0 && len(out.Boards) == 0 {
+		return nil, skipped
 	}
 	return out, nil
 }

@@ -844,6 +844,34 @@ func TestParseHotSearchReadsLynxLists(t *testing.T) {
 	}
 }
 
+// The page also carries banners as Lynx cells, whose lynx_data is one object
+// describing the banner (the annual report, captured 2026-12-30). They must
+// not take the lists down with them.
+func TestParseHotSearchSkipsOtherLynxCells(t *testing.T) {
+	const (
+		banner = `{"show_type":486,"lynx_data":"{\"cell_name\":\"\",\"show_type\":486,\"picture_data\":[{\"title\":\"Fixture banner\"}]}"}`
+		lists  = `{"show_type":554,"lynx_data":"[{\"cell_data\":[{\"cell_name\":\"热搜榜\",\"video_data\":[{\"series_id\":\"7100000000000811\",\"title\":\"Fixture\"}]}]}]"}`
+		broken = `{"show_type":554,"lynx_data":"[{\"cell_data\":[{\"cell_name\":\"坏榜\",\"video_data\":{}},{\"cell_name\":\"热搜榜\",\"video_data\":[{\"series_id\":\"7100000000000811\"}]}]}]"}`
+	)
+	for name, cells := range map[string]string{
+		"banner first": banner + "," + lists,
+		"banner last":  lists + "," + banner,
+		"broken board": broken,
+	} {
+		hot, err := ParseHotSearch([]byte(`{"code":0,"data":[` + cells + `]}`))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(hot.Boards) != 1 || hot.Boards[0].Name != "热搜榜" || len(hot.Boards[0].Items) != 1 {
+			t.Fatalf("%s: hot = %+v", name, hot)
+		}
+	}
+	// With no list left to show, the page says why.
+	if hot, err := ParseHotSearch([]byte(`{"code":0,"data":[` + banner + `]}`)); err == nil || !strings.Contains(err.Error(), "lynx_data") {
+		t.Fatalf("banner only = %+v err %v", hot, err)
+	}
+}
+
 func TestParseShortRankReadsActors(t *testing.T) {
 	res, err := ParseShortRank(fixture(t, "short-rank-actors.json"))
 	if err != nil {
